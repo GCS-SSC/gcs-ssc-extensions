@@ -1,4 +1,5 @@
 import type { Money } from './money.js'
+import type { GcsProjectPortalAgencyContextV1 } from './portal-agency-context.js'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { getHeader, isEvent, type H3Event } from 'h3'
@@ -21,6 +22,17 @@ import type {
 } from './index.js'
 
 export type { ExtensionEntityOwnerType, ExtensionEntityTabContext, ExtensionScope } from './index.js'
+export type {
+  GcsPortalAdminAgencySnapshotV1,
+  GcsPortalAdminContextV1,
+  GcsPortalAdminFinancialContextV1,
+  GcsPortalAgencyContextOptionsV1,
+  GcsPortalAgencyContextPageRequestV1,
+  GcsPortalAgencyContextPageV1,
+  GcsPortalAgencyRecordV1,
+  GcsPortalStreamFieldDefinitionV1,
+  GcsProjectPortalAgencyContextV1
+} from './portal-agency-context.js'
 export type { GcsFileStoragePurpose, GcsFileStorageTarget } from './index.js'
 export { GCS_REQUEST_BODY_MAX_BYTES } from './request-body.js'
 
@@ -901,19 +913,113 @@ export type GcsExtensionFundingCaseIntakeCreateResult =
   | { status: 'opportunity_unavailable' | 'recipient_unavailable' | 'group_unavailable'
       | 'intake_id_conflict' | 'source_conflict' | 'application_id_conflict' | 'draft_status_unavailable' }
 
+interface GcsExtensionPortalFinancialPayload {
+  agreementId: string
+  streamId: string
+  fiscalYearId: string
+  applicantRecipientId: string
+  customFields?: Record<string, JsonValue>
+}
+
+export type GcsExtensionPortalAgreementSubmissionCommand = {
+  source: {
+    connectionId: string
+    submissionId: string
+    itemId: string
+    sequence: string
+    revision: number
+  }
+  evidence: unknown
+} & (
+  | { kind: 'claim'; payload: GcsExtensionPortalFinancialPayload & {
+      isFinalForYear: boolean
+      periodStart: number
+      periodEnd: number
+      receivedDate: string
+      lineItems: {
+        sourceLineId?: string
+        budgetLineItemId: string | null
+        submittedCostCategory?: string | null
+        submittedCostSubsection?: string | null
+        submittedLineItem?: string | null
+        description: string
+        amount: GcsExtensionMoneyInput
+      }[]
+    } }
+  | { kind: 'forecast'; payload: GcsExtensionPortalFinancialPayload & {
+      lineItems: Omit<GcsExtensionAgreementForecastLineItemCreateInput, 'currency'>[]
+    } }
+)
+
+export type GcsExtensionPortalAgreementSubmissionResult =
+  | { status: 'received'; agreementSubmissionId: string; targetId: string }
+  | { status: 'blocked'; reason: string }
+
+export interface GcsExtensionPortalAgreementSubmissionsV1 {
+  /**
+   * Receives an immutable revision after auth-state locking in the caller's transaction.
+   * Abort that transaction if receipt throws. Report the result externally after commit.
+   */
+  receive: (
+    db: unknown,
+    command: GcsExtensionPortalAgreementSubmissionCommand
+  ) => Promise<GcsExtensionPortalAgreementSubmissionResult>
+}
+
+export interface GcsExtensionFundingCaseIntakeReceiptInput extends Omit<GcsExtensionFundingCaseIntakeCreateInput,
+  'opportunityId' | 'applicantRecipientId' | 'groupId'> {
+  opportunityId: string | number | null
+  applicantRecipientId: string | number | null
+  groupId: string | number | null
+  revision: number
+  expectedRevision?: number
+}
+
+export type GcsExtensionFundingCaseIntakeReceiptResult =
+  | { status: 'created' | 'already_imported' | 'resubmitted'; intakeId: string; revision: number }
+  | { status: 'mapping_pending' | 'group_pending' | 'opportunity_unavailable' | 'submitted_status_unavailable'
+      | 'intake_id_conflict' | 'source_conflict' | 'application_id_conflict' | 'revision_conflict' }
+
 /** Host-owned authorization phases for extension transactions that acquire lifecycle locks. */
+export type GcsPortalSubmissionStatusInputV1 = {
+  nativeId: string
+  nativeSubmissionId: string
+  opportunityOrAgreementId: string
+  proponentId: string
+  connectionId: string
+  submissionId: string
+  itemId: string
+  sourceSystem?: string
+} & ({ kind: 'claim' } | { kind: 'forecast' } | { kind: 'intake' })
+
+export interface GcsPortalSubmissionStatusV1 {
+  statusId: string
+  label: { en: string; fr: string }
+  colour: 'neutral' | 'blue' | 'green' | 'amber' | 'red'
+  terminal: boolean
+}
+
 export interface GcsExtensionWriteAuthorization {
+  portalAgreementSubmissionsV1?: GcsExtensionPortalAgreementSubmissionsV1
   /** Locks and rebuilds the current user's grant graph before extension lifecycle locks. */
   lockAuthState: (db: unknown) => Promise<void>
   /** Re-resolves and authorizes the current agency, stream, or entity after extension lifecycle locks. */
   authorizeCurrentScope?: (db: unknown) => Promise<void>
   /** Compatibility alias for extensions built against the original entity-only write protocol. */
   authorizeCurrentEntity: (db: unknown) => Promise<void>
+  /** Reads the replacement-safe context for the authorized agency. */
+  validatePortalStatusVisibilityIds?: (db: unknown, statusIds: readonly string[]) => Promise<boolean>
+  projectPortalAgencyContextV1?: GcsProjectPortalAgencyContextV1
+  projectPortalSubmissionStatusV1?: (db: unknown, input: GcsPortalSubmissionStatusInputV1) => Promise<GcsPortalSubmissionStatusV1 | null>
   /** Imports an immutable application into an Agency group within the owning transaction. */
   createFundingCaseIntake?: (
     db: unknown,
     input: GcsExtensionFundingCaseIntakeCreateInput
   ) => Promise<GcsExtensionFundingCaseIntakeCreateResult>
+  receiveFundingCaseIntake?: (
+    db: unknown,
+    input: GcsExtensionFundingCaseIntakeReceiptInput
+  ) => Promise<GcsExtensionFundingCaseIntakeReceiptResult>
   /** Reads an opportunity after freshly authorizing its owning Program and route scope. */
   projectFundingOpportunity?: (db: unknown, opportunityId: string) => Promise<{
     sourceSystem: string; foreignSystemId: string; opportunityId: string; active: boolean; editable: boolean

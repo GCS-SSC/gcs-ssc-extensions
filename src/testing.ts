@@ -85,6 +85,7 @@ const createExtensionTestComponent = (name: GcsExtensionHostComponentName): Comp
         return () => h('input', {
           type: 'checkbox',
           checked: attrs.modelValue === true,
+          'aria-label': attrs['aria-label'] ?? attrs.label,
           onChange: (event: Event) => {
             emit('update:modelValue', (event.target as HTMLInputElement).checked)
           }
