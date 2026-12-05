@@ -955,6 +955,37 @@ export type GcsExtensionPortalAgreementSubmissionResult =
   | { status: 'received'; agreementSubmissionId: string; targetId: string }
   | { status: 'blocked'; reason: string }
 
+export type GcsExtensionPortalFinancialFollowUpTargetV1 = {
+  source: GcsExtensionPortalAgreementSubmissionCommand['source']
+  nativeId: string
+  nativeSubmissionId: string
+}
+
+export type GcsExtensionPortalFinancialFollowUpCommandV1 = {
+  source: GcsExtensionPortalFinancialFollowUpTargetV1['source']
+  evidence: {
+    submissionId: string
+    revision: number
+    nativeId: string
+    nativeSubmissionId: string
+    commandId: string
+  } & (
+    | { action: 'return-pickup'; returnId: string; nativeRevision: number }
+    | { action: 'information-reply'; threadId?: string; requestId: string; message: string; nativeRevision: number | null }
+  )
+}
+
+export type GcsExtensionPortalFinancialFollowUpEventV1 = { eventId: string } & (
+  | { action: 'information-requested'; threadId: string; requestId: string; message: string }
+  | { action: 'information-closed'; threadId: string; requestId: string }
+  | { action: 'return-offered'; returnId: string; nativeRevision: number; message: string }
+  | { action: 'return-withdrawn'; returnId: string; nativeRevision: number }
+)
+
+export type GcsExtensionPortalFinancialFollowUpResultV1 =
+  | { status: 'applied'; nativeRevision: number }
+  | { status: 'blocked'; reason: string }
+
 export interface GcsExtensionPortalAgreementSubmissionsV1 {
   /**
    * Receives an immutable revision after auth-state locking in the caller's transaction.
@@ -964,6 +995,8 @@ export interface GcsExtensionPortalAgreementSubmissionsV1 {
     db: unknown,
     command: GcsExtensionPortalAgreementSubmissionCommand
   ) => Promise<GcsExtensionPortalAgreementSubmissionResult>
+  applyFollowUp?: (db: unknown, command: GcsExtensionPortalFinancialFollowUpCommandV1) => Promise<GcsExtensionPortalFinancialFollowUpResultV1>
+  projectFollowUps?: (db: unknown, target: GcsExtensionPortalFinancialFollowUpTargetV1) => Promise<GcsExtensionPortalFinancialFollowUpEventV1[]>
 }
 
 export interface GcsExtensionFundingCaseIntakeReceiptInput extends Omit<GcsExtensionFundingCaseIntakeCreateInput,
