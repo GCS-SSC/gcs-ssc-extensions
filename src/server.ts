@@ -918,6 +918,7 @@ interface GcsExtensionPortalFinancialPayload {
   streamId: string
   fiscalYearId: string
   applicantRecipientId: string
+  customFieldDefinitions?: JsonValue[]
   customFields?: Record<string, JsonValue>
 }
 

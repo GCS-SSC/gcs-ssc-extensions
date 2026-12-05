@@ -41,7 +41,7 @@ interface PortalNativeApplication {
 }
 
 export type GcsPortalAdminContextV1 =
-  | (PortalContextBase & { kind: 'agreement'; agreementNumber: string; financial: GcsPortalAdminFinancialContextV1[] })
+  | (PortalContextBase & { kind: 'agreement'; agreementNumber: string; financial: GcsPortalAdminFinancialContextV1[]; financialFields?: PortalFinancialField[] })
   | (PortalContextBase & { kind: 'opportunity'; nativeApplications?: PortalNativeApplication[] })
 
 export interface GcsPortalAdminAgencySnapshotV1 {
@@ -66,13 +66,20 @@ export interface GcsPortalStreamFieldDefinitionV1 {
   options: Array<{ id: string; title: LocalizedTitle; category: { en: string | null; fr: string | null } }>
 }
 
+type PortalFinancialField = {
+  target: 'claim' | 'forecast'
+  title: LocalizedTitle
+  definition: GcsPortalStreamFieldDefinitionV1
+  nativeDefinition: JsonValue
+}
+
 export type GcsPortalAgencyRecordV1 = { id: string } & (
   | { kind: 'program'; title: LocalizedTitle }
   | { kind: 'stream'; programId: string; title: LocalizedTitle }
   | { kind: 'proponent'; nativeId: string; legalName: { en: string | null; fr: string | null } }
-  | { kind: 'agreement'; nativeId: string; context: Omit<Extract<GcsPortalAdminContextV1, { kind: 'agreement' }>, 'financial'> }
+  | { kind: 'agreement'; nativeId: string; context: Omit<Extract<GcsPortalAdminContextV1, { kind: 'agreement' }>, 'financial' | 'financialFields'> }
   | { kind: 'opportunity'; nativeId: string; context: Extract<GcsPortalAdminContextV1, { kind: 'opportunity' }>; streamIds: string[] }
-  | { kind: 'streamField'; streamId: string; target: 'agreement' | 'claim' | 'forecast'; title: LocalizedTitle; definition: GcsPortalStreamFieldDefinitionV1 }
+  | { kind: 'streamField'; streamId: string; target: 'agreement' | 'claim' | 'forecast'; title: LocalizedTitle; definition: GcsPortalStreamFieldDefinitionV1; nativeDefinition?: JsonValue }
   | {
     kind: 'budgetYear'
     agreementId: string
